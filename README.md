@@ -10,10 +10,12 @@ python interface.py
 ```
 
 Python 3.10 or newer. Standard library only: Tkinter is used for the window and
-the extrapolation chart, so there is nothing to `pip install`.
+the extrapolation chart, so there is nothing to `pip install`. The window opens
+maximized; un-maximize it to resize.
 
 ## Input
 
+The app starts empty, and the readings box shows a grey hint until you type.
 Enter one reading per line as `time, value` (a space also works):
 
 ```text
@@ -60,6 +62,8 @@ The interface follows WCAG 2.2 A/AA as applied to non-web software by
   needed. The chart redraws with fewer ticks so labels do not collide.
 - **Focus visible:** 2 px accent focus indicators on the readings box, fields,
   dropdowns, and buttons.
+- **Labels:** the readings box keeps its visible `RECENT READINGS` heading; the
+  grey hint inside it is secondary and is never treated as input.
 - **Text alternative:** a caption under the chart states the readings range,
   the two anchor readings, the future time, and the predicted value.
 - **Keyboard and errors:** full tab order, Enter/Alt shortcuts, and invalid

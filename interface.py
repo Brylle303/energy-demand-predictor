@@ -47,23 +47,33 @@ BASE_SIZES = {
 
 BOLD = {"title", "label", "value"}
 
+_MODIFIER_KEYS = {
+    "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R",
+    "Super_L", "Super_R", "Caps_Lock", "Num_Lock", "ISO_Level3_Shift",
+}
+_NAV_KEYS = {
+    "Left", "Right", "Up", "Down", "Home", "End", "Prior", "Next",
+    "Tab", "ISO_Left_Tab", "Escape",
+}
+
 
 class EnergyPredictorApp:
-    SAMPLE = "1, 250\n2, 262\n3, 280\n4, 301"
+    PLACEHOLDER = "Type readings here, one per line\ne.g.  1, 250"
 
     def __init__(self, root):
         self.root = root
         self.scale = 1.0
         self._status_wrap = 0
         self._caption_wrap = 0
+        self._placeholder_on = False
         self.energy = tk.StringVar(value=main.ENERGY_UNITS[0])
         self.time_unit = tk.StringVar(value=main.TIME_UNITS[0])
-        self.future_var = tk.StringVar(value="6")
+        self.future_var = tk.StringVar(value="")
         self._make_fonts()
         self._style()
         self._build()
         self._bind_keys()
-        self._prefill()
+        self.clear()
 
     # ---------------------------------------------------------- fonts
     def _make_fonts(self):
@@ -195,13 +205,17 @@ class EnergyPredictorApp:
             card, width=32, height=8, font=self.fonts["mono"], bg=FIELD, fg=TEXT,
             relief="flat", highlightthickness=2,
             highlightbackground=BORDER, highlightcolor=ACCENT,
-            insertbackground=TEXT, padx=8, pady=6, undo=True,
+            insertbackground=TEXT, padx=8, pady=6, undo=True, wrap="word",
             selectbackground="#cce7e3", selectforeground=TEXT,
         )
+        self.readings_text.tag_configure("placeholder", foreground=MUTED)
         self.readings_text.pack(fill="both", expand=True, pady=(8, 10))
         self.readings_text.bind("<Tab>", self._event_tab_next)
         self.readings_text.bind("<Shift-Tab>", self._event_tab_prev)
         self.readings_text.bind("<ISO_Left_Tab>", self._event_tab_prev)
+        self.readings_text.bind("<KeyPress>", self._placeholder_clear, add="+")
+        self.readings_text.bind("<<Paste>>", self._placeholder_clear, add="+")
+        self.readings_text.bind("<FocusOut>", self._placeholder_restore, add="+")
 
         units = tk.Frame(card, bg=CARD)
         units.pack(fill="x")
@@ -402,10 +416,12 @@ class EnergyPredictorApp:
 
     # --------------------------------------------------------- actions
     def on_predict(self):
+        text = self._readings_value()
+        if not text.strip():
+            self._show_error("Enter at least two readings in the box on the left.")
+            return
         try:
-            readings = main.parse_readings_text(
-                self.readings_text.get("1.0", "end-1c")
-            )
+            readings = main.parse_readings_text(text)
         except main.EnergyPredictorError as exc:
             self._show_error(str(exc))
             return
@@ -426,19 +442,39 @@ class EnergyPredictorApp:
 
         self._show_result(readings, result)
 
-    def _prefill(self):
+    # --------------------------------------------------- input placeholder
+    def _readings_value(self):
+        if self._placeholder_on:
+            return ""
+        return self.readings_text.get("1.0", "end-1c")
+
+    def _set_placeholder(self):
         self.readings_text.delete("1.0", "end")
-        self.readings_text.insert("1.0", self.SAMPLE)
-        self.future_var.set("6")
-        self._reset_outputs()
-        self.status_lbl.config(text="")
-        self.plot.clear()
-        self.caption_lbl.config(text="")
+        self.readings_text.insert("1.0", self.PLACEHOLDER, "placeholder")
         self.readings_text.mark_set("insert", "1.0")
+        self.readings_text.edit_reset()
+        self._placeholder_on = True
+
+    def _placeholder_clear(self, event=None):
+        if not self._placeholder_on:
+            return
+        keysym = getattr(event, "keysym", "") or ""
+        if keysym in _MODIFIER_KEYS or keysym in _NAV_KEYS:
+            return
+        self.readings_text.delete("1.0", "end")
+        self.readings_text.edit_reset()
+        self._placeholder_on = False
+
+    def _placeholder_restore(self, _event=None):
+        if self._placeholder_on:
+            return
+        if self.readings_text.get("1.0", "end-1c").strip():
+            return
+        self._set_placeholder()
 
     def clear(self):
-        self.readings_text.delete("1.0", "end")
         self.future_var.set("")
+        self._set_placeholder()
         self._reset_outputs()
         self.status_lbl.config(text="")
         self.plot.clear()
@@ -521,6 +557,14 @@ def main_gui():
     root.minsize(920, 620)
     root.configure(bg=BG)
     app = EnergyPredictorApp(root)
+    root.update_idletasks()
+    try:
+        root.state("zoomed")
+    except tk.TclError:
+        try:
+            root.attributes("-zoomed", True)
+        except tk.TclError:
+            pass
     root.after(50, app.readings_text.focus_set)
     root.mainloop()
 

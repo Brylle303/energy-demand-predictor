@@ -56,7 +56,7 @@ class ExtrapolationPlot(tk.Canvas):
         self.axis_font = axis_font
         self._readings = []
         self._result = None
-        self._empty = "Run a prediction to see the extrapolation."
+        self._empty = "Add readings on the left, then select Predict demand."
         self._job = None
         self._last_size = (0, 0)
         self.bind("<Configure>", self._on_configure)
